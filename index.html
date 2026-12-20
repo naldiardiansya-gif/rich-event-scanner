@@ -8,11 +8,12 @@
 <script src="https://unpkg.com/html5-qrcode"></script>
 <style>
 :root{--navy:#071b3a;--blue:#1768ed;--ink:#142342;--muted:#71819c;--line:#e3eaf5;--bg:#f3f6fc}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink);padding:20px}
-.wrap{max-width:520px;margin:20px auto;background:white;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px #13294d0c}
-.brand{font-weight:800;color:var(--navy);font-size:22px}.sub{color:var(--muted);font-size:13px;margin:7px 0 20px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink);padding:14px}
+.wrap{max-width:520px;margin:12px auto;background:white;border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 10px 30px #13294d0c}
+.brand{font-weight:800;color:var(--navy);font-size:22px}.sub{color:var(--muted);font-size:13px;margin:7px 0 18px}
 button{border:0;border-radius:11px;padding:13px 16px;background:var(--blue);color:white;font-weight:700;cursor:pointer;width:100%;margin:5px 0}
 button.secondary{background:#edf4ff;color:#1858b5;border:1px solid #d7e6ff}
+button.back{background:#071b3a;color:white}
 #reader{margin:12px 0;min-height:240px;width:100%}.status{padding:13px;background:#eef5ff;border-radius:11px;font-size:13px;line-height:1.5;margin-top:12px}
 .note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px}
 </style>
@@ -20,12 +21,13 @@ button.secondary{background:#edf4ff;color:#1858b5;border:1px solid #d7e6ff}
 <body>
 <div class="wrap">
   <div class="brand">RICH EVENT <span style="font-size:11px;color:#71819c">QR SCANNER</span></div>
-  <div class="sub">Halaman kamera mandiri. Check-in tetap divalidasi oleh dashboard owner RICH EVENT.</div>
+  <div class="sub">Kamera scanner QR tiket peserta.</div>
+  <button class="back" onclick="returnToAdmin()">← Kembali ke Admin</button>
   <button id="start" onclick="startScanner()">Mulai Kamera</button>
   <button class="secondary" onclick="stopScanner()">Stop Kamera</button>
   <div id="reader"></div>
-  <div class="status" id="status">Siap. Buka dari tombol Scanner di dashboard owner agar hasil scan dapat dikirim kembali.</div>
-  <div class="note">Gunakan HTTPS dan izinkan akses kamera pada browser. Setelah QR terbaca, token dikirim ke jendela dashboard pembuka; halaman ini tidak mengakses database peserta.</div>
+  <div class="status" id="status">Siap. Buka scanner dari dashboard owner agar hasil scan kembali ke Admin.</div>
+  <div class="note">Jika scanner dibuka sebagai tab, tombol kembali akan mencoba menutup tab. Jika browser tidak mengizinkan, gunakan tombol kembali browser ke tab Admin.</div>
 </div>
 <script>
 let scanner=null, sending=false;
@@ -46,15 +48,21 @@ async function startScanner(){
           window.opener.postMessage({type:"RICH_EVENT_QR_RESULT",token:decodedText},"*");
           setStatus("Token dikirim. Silakan lihat hasil validasi di dashboard owner.");
         }else{
-          setStatus("Dashboard pembuka tidak ditemukan. Tutup halaman ini dan buka scanner dari dashboard owner.");
+          setStatus("Dashboard pembuka tidak ditemukan. Kembali ke Admin dan masukkan token manual.");
           sending=false;
         }
       },()=>{});
     setStatus("Kamera aktif. Arahkan ke QR peserta.");
-  }catch(e){scanner=null;setStatus("Kamera gagal dibuka: "+(e.message||String(e))+" — periksa izin kamera dan pastikan halaman HTTPS.");}
+  }catch(e){scanner=null;setStatus("Kamera gagal dibuka: "+(e.message||String(e))+" — periksa izin kamera dan pastikan halaman HTTPS.")}
 }
 async function stopScanner(){
   if(scanner){let current=scanner;scanner=null;try{await current.stop();await current.clear()}catch(e){}}
+}
+function returnToAdmin(){
+  stopScanner();
+  if(window.opener && !window.opener.closed){window.opener.focus();window.close();return}
+  if(history.length>1){history.back();return}
+  setStatus("Tab Admin tetap terbuka. Beralih ke tab sebelumnya untuk kembali ke Admin.");
 }
 window.addEventListener("message",e=>{
   if(e.source!==window.opener)return;
