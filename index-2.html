@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071b3a">
+<title>RICH EVENT | QR Scanner</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+:root{--navy:#071b3a;--blue:#1768ed;--ink:#142342;--muted:#71819c;--line:#e3eaf5;--bg:#f3f6fc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink);padding:20px}
+.wrap{max-width:520px;margin:20px auto;background:white;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px #13294d0c}
+.brand{font-weight:800;color:var(--navy);font-size:22px}.sub{color:var(--muted);font-size:13px;margin:7px 0 20px}
+button{border:0;border-radius:11px;padding:13px 16px;background:var(--blue);color:white;font-weight:700;cursor:pointer;width:100%;margin:5px 0}
+button.secondary{background:#edf4ff;color:#1858b5;border:1px solid #d7e6ff}
+#reader{margin:12px 0;min-height:240px;width:100%}.status{padding:13px;background:#eef5ff;border-radius:11px;font-size:13px;line-height:1.5;margin-top:12px}
+.note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">RICH EVENT <span style="font-size:11px;color:#71819c">QR SCANNER</span></div>
+  <div class="sub">Halaman kamera mandiri. Check-in tetap divalidasi oleh dashboard owner RICH EVENT.</div>
+  <button id="start" onclick="startScanner()">Mulai Kamera</button>
+  <button class="secondary" onclick="stopScanner()">Stop Kamera</button>
+  <div id="reader"></div>
+  <div class="status" id="status">Siap. Buka dari tombol Scanner di dashboard owner agar hasil scan dapat dikirim kembali.</div>
+  <div class="note">Gunakan HTTPS dan izinkan akses kamera pada browser. Setelah QR terbaca, token dikirim ke jendela dashboard pembuka; halaman ini tidak mengakses database peserta.</div>
+</div>
+<script>
+let scanner=null, sending=false;
+function setStatus(msg){document.getElementById("status").textContent=msg}
+async function startScanner(){
+  if(sending)return;
+  if(typeof Html5Qrcode==="undefined"){setStatus("Library QR scanner gagal dimuat. Periksa koneksi internet.");return}
+  if(scanner){setStatus("Scanner sedang berjalan.");return}
+  scanner=new Html5Qrcode("reader");
+  try{
+    await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},
+      async decodedText=>{
+        if(sending)return;
+        sending=true;
+        setStatus("QR terbaca. Mengirim token ke dashboard owner...");
+        await stopScanner();
+        if(window.opener && !window.opener.closed){
+          window.opener.postMessage({type:"RICH_EVENT_QR_RESULT",token:decodedText},"*");
+          setStatus("Token dikirim. Silakan lihat hasil validasi di dashboard owner.");
+        }else{
+          setStatus("Dashboard pembuka tidak ditemukan. Tutup halaman ini dan buka scanner dari dashboard owner.");
+          sending=false;
+        }
+      },()=>{});
+    setStatus("Kamera aktif. Arahkan ke QR peserta.");
+  }catch(e){scanner=null;setStatus("Kamera gagal dibuka: "+(e.message||String(e))+" — periksa izin kamera dan pastikan halaman HTTPS.");}
+}
+async function stopScanner(){
+  if(scanner){let current=scanner;scanner=null;try{await current.stop();await current.clear()}catch(e){}}
+}
+window.addEventListener("message",e=>{
+  if(e.source!==window.opener)return;
+  if(e.data && e.data.type==="RICH_EVENT_STOP_SCANNER")stopScanner();
+});
+window.addEventListener("beforeunload",()=>{if(scanner)stopScanner()});
+</script>
+</body>
+</html>
